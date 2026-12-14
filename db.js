@@ -1,250 +1,122 @@
 import dotenv from "dotenv";
-dotenv.config();//cargar las variables de entorno desde el .env
-//--------------------------
-import { MongoClient, ObjectId } from "mongodb";
+dotenv.config();
 
-function conectar(){
-    return MongoClient.connect(process.env.MONGO_URL);
+import mongoose from "mongoose";
+import { User } from "./models/User.js";
+import { Product } from "./models/Product.js";
+
+export async function conectarDB(){
+    try {
+        await mongoose.connect(process.env.MONGO_URL, {
+            dbName: "recycle"
+        });
+        console.log("Conectado a MongoDB con Mongoose");
+    } catch (error) {
+        console.error("Error al conectar a MongoDB:", error);
+        process.exit(1);
+    }
 }
 
-export function buscarUsuario(email){
-   return new Promise((ok,ko) => {
-        let conexion = null;
+// --- USUARIOS ---
 
-        conectar()
-        .then( conexionMongodb => {
-            
-            conexion = conexionMongodb;
-            let coleccion = conexion.db("recycle").collection("users");
-
-            return coleccion.findOne({email});
-        })
-        .then( user => ok(user))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function buscarUsuario(email){
+    try {
+        return await User.findOne({ email });
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function leerProductos(){
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("products");
-
-            return coleccion.find().toArray();
-        })
-        .then( products => ok(products))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function leerUsuario(id){
+    try {
+        return await User.findOne({ _id : id }).select("-password");
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function leerProductosDeUsuario(creadoPor){
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("products");
-
-            return coleccion.find({creadoPor}).toArray();
-        })
-        .then( products => ok(products))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function crearUsuario(objUsuario){
+    try {
+        const nuevoUsuario = await User.create(objUsuario);
+        return nuevoUsuario._id;
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function leerUnProducto(id){
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("products");
-
-            return coleccion.findOne({ _id : new ObjectId(id) });
-        })
-        .then( product => ok(product))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function borrarUsuario(id){
+    try {
+        const { deletedCount } = await User.deleteOne({ _id : id });
+        return deletedCount;
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function crearProducto(objProducto){ //{titulo,descripcion,precio,categoria,estado,imagenes,metodoEntrega,disponible,creadoPor,createdAt}
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("products");
-
-            return coleccion.insertOne(objProducto);
-        })
-        .then( ({insertedId}) => ok(insertedId))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function actualizarUsuario(id,objCambios){
+    try {
+        const { modifiedCount, matchedCount } = await User.updateOne(
+            { _id : id },
+            { $set : objCambios }
+        );
+        return { modifiedCount, matchedCount };
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function borrarProducto(id){ 
-   return new Promise((ok,ko) => {
-        let conexion = null;
+// --- PRODUCTOS ---
 
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("products");
-
-            return coleccion.deleteOne({ _id : new ObjectId(id) });
-        })
-        .then( ({deletedCount}) => ok(deletedCount))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function leerProductos(){
+    try {
+        return await Product.find();
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function actualizarProducto(id,objCambios){ 
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("products");
-
-            return coleccion.updateOne({ _id : new ObjectId(id) }, { $set : objCambios });
-        })
-        .then( ({modifiedCount,matchedCount}) => ok({modifiedCount,matchedCount}))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function leerProductosDeUsuario(creadoPor){
+    try {
+        return await Product.find({ creadoPor });
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function leerUsuarios(){
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("users");
-
-            return coleccion.find().toArray();
-        })
-        .then( users => ok(users))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function leerUnProducto(id){
+    try {
+        return await Product.findById(id);
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function crearUsuario(objUsuario){ //{nombre,apellido,email,password,avatar,rol,createdAt}
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("users");
-
-            return coleccion.insertOne(objUsuario);
-        })
-        .then( ({insertedId}) => ok(insertedId))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function crearProducto(objProducto){
+    try {
+        const nuevoProducto = await Product.create(objProducto);
+        return nuevoProducto._id;
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function borrarUsuario(id){ 
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("users");
-
-            return coleccion.deleteOne({ _id : new ObjectId(id) });
-        })
-        .then( ({deletedCount}) => ok(deletedCount))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function borrarProducto(id){
+    try {
+        const { deletedCount } = await Product.deleteOne({ _id : id });
+        return deletedCount;
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
 
-export function actualizarUsuario(id,objCambios){ 
-   return new Promise((ok,ko) => {
-        let conexion = null;
-
-        conectar()
-        .then( conexionMongodb => {
-            conexion = conexionMongodb;
-            
-            let coleccion = conexion.db("recycle").collection("users");
-
-            return coleccion.updateOne({ _id : new ObjectId(id) }, { $set : objCambios });
-        })
-        .then( ({modifiedCount,matchedCount}) => ok({modifiedCount,matchedCount}))
-        .catch( error => ko({ error : "error en la bbdd" }))
-        .finally(() => {
-            if(conexion){
-                conexion.close();
-            }
-        });
-   }); 
+export async function actualizarProducto(id,objCambios){
+    try {
+        const { modifiedCount, matchedCount } = await Product.updateOne(
+            { _id : id },
+            { $set : objCambios }
+        );
+        return { modifiedCount, matchedCount };
+    } catch (error) {
+        throw { error: "error en la bbdd" };
+    }
 }
